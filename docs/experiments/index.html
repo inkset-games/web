@@ -56,6 +56,13 @@
   .tags span { font-family: var(--mono); font-size: 11px; letter-spacing: .08em; color: #a9a291; border: 1px solid #34322a; border-radius: 3px; padding: 2px 7px; }
   .go { font-family: var(--mono); font-size: 12.5px; letter-spacing: .16em; text-transform: uppercase; }
   .go b { color: #D08A3C; font-weight: 400; }
+  /* A card with its own link inside (a credit): the card is a div, and its "Play" link stretches over the whole card. */
+  div.exp { position: relative; }
+  div.exp:focus-within { outline: 2px solid var(--amber); outline-offset: 4px; }
+  div.exp .go { color: inherit; text-decoration: none; outline: none; }
+  div.exp .go::after { content: ""; position: absolute; inset: 0; }
+  .exp .credit { position: relative; z-index: 1; font-size: 15px; color: #a9a291; }
+  .exp .credit a { color: #E7E1D2; text-decoration-color: #D08A3C; text-underline-offset: 3px; }
   footer { border-top: 1px solid var(--rule); }
   footer .wrap { padding-block: 30px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
   @media (max-width: 760px) { .exp { grid-template-columns: 1fr; } .exp img { min-height: 0; aspect-ratio: 3 / 2; } nav { gap: 18px; } }
@@ -125,6 +132,17 @@
         <span class="go">Play in browser <b>→</b></span>
       </div>
     </a>
+    <div class="exp">
+      <img src="tidy-disk/thumb.jpg" alt="Tidy Disk: a blue DOS-style cluster map tilted on its side, showing one file's numbered pink pieces scattered among gray clusters" width="900" height="600" loading="lazy">
+      <div class="body">
+        <p class="meta">Experiment 05 · December 2026</p>
+        <h2>Tidy Disk</h2>
+        <p>Defragment a tiny disk by hand. The directory only shows where each file starts, and the FAT only shows one file at a time, so flip between them and remember where the pieces landed. Twelve disks to tidy, with a Simple mode that shows everything.</p>
+        <p class="credit">Inspired by the defrag game in <a href="https://fat16.asciitweezers.com/">Understanding FAT16</a> by ASCII Tweezers.</p>
+        <div class="tags"><span>Puzzle</span><span>Memory</span><span>Tap to move</span><span>Retro DOS</span></div>
+        <a class="go" href="tidy-disk/">Play in browser <b>→</b></a>
+      </div>
+    </div>
   </section>
 </main>
 
