@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="color-scheme" content="dark">
+<title>Redacted — play today's puzzle · Inkset</title>
+<meta name="description" content="One paragraph. The best words, blacked out. Put them back. Play today's Redacted puzzle in your browser.">
+<link rel="canonical" href="https://inkset.games/redacted/play/">
+<meta property="og:site_name" content="Inkset Games">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://inkset.games/redacted/play/">
+<meta property="og:title" content="Redacted — a daily word game">
+<meta property="og:description" content="One paragraph. The best words, blacked out. Put them back. Play today's puzzle in your browser.">
+<meta property="og:image" content="https://inkset.games/og/redacted.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Redacted: a daily word game. One paragraph. The best words, blacked out. Put them back.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/crimson-pro.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/dm-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/special-elite.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preconnect" href="https://asukqlhzxjnrqhxfpcfb.supabase.co" crossorigin>
+<style>
+@font-face{font-family:"Crimson Pro";src:url(fonts/crimson-pro.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"DM Mono";src:url(fonts/dm-mono.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Special Elite";src:url(fonts/special-elite.woff2) format("woff2");font-display:swap}
+/* Colors from the app's Theme.swift */
+:root{
+  --bg:#0b0c0e; --surface:#111009; --border:#2a2820; --body:#c8bfb4; --bright:#e8ddd0;
+  --dim:#948a7c; --amber:#c9863a; --green:#7ab87a; --red:#c94a3a; --slot:#1e1c18; --card:#0f0e0c;
+  --mono:"DM Mono",ui-monospace,Menlo,monospace; --serif:"Crimson Pro",Georgia,serif;
+  --type:"Special Elite","Courier New",monospace;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--bg)}
+body{color:var(--body);font-family:var(--mono);-webkit-tap-highlight-color:transparent;
+  -webkit-text-size-adjust:100%;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+a{color:var(--amber)}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:640px;margin:0 auto;
+  padding-top:env(safe-area-inset-top,0px)}
+#scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+
+header{display:flex;align-items:flex-end;padding:16px 20px;border-bottom:1px solid var(--border)}
+.logo{font-family:var(--type);font-size:26px;color:var(--bright);text-decoration:none;line-height:1}
+.logo span{color:var(--amber)}
+.scorebox{margin-left:auto;text-align:right}
+.scorebox small{display:block;font-size:12px;letter-spacing:3px;color:var(--dim)}
+#score{font-size:26px;color:var(--amber);letter-spacing:-1px;line-height:1.1;font-variant-numeric:tabular-nums}
+
+.meta{padding:16px 20px 8px}
+.meta-row{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.chip{font-family:var(--type);font-size:12px;letter-spacing:3px;color:var(--amber);
+  border:1px solid rgba(201,134,58,.4);border-radius:2px;padding:4px 10px;text-transform:uppercase}
+#solved{margin-left:auto;font-size:13px;color:var(--dim)}
+#hint{font-size:13px;font-style:italic;color:var(--dim)}
+
+#para{padding:20px 20px 0;font-family:var(--serif);font-size:20px;line-height:40px;color:var(--body)}
+.w{display:inline-flex;gap:2px;padding:0 3px;vertical-align:middle;cursor:pointer;border-radius:1px;
+  margin:2px 0;white-space:nowrap;transition:background .15s}
+.w.sel{background:rgba(201,134,58,.08)}
+.w.solved{cursor:default}
+.s{width:14px;height:26px;background:var(--slot);border-bottom:2px solid var(--border);
+  font:13px/24px var(--mono);text-align:center;text-transform:uppercase;color:transparent;transition:all .15s}
+.w.sel .s{border-color:var(--amber)}
+.s.t{color:var(--bright);border-color:var(--amber)}
+.s.r{background:none;color:var(--amber);border-color:rgba(201,134,58,.4)}
+.s.ok{background:none;color:var(--green);border-color:rgba(122,184,122,.4)}
+.w.shake{animation:shake .4s linear}
+@keyframes shake{0%,100%{transform:none}17%,50%,83%{transform:translateX(6px)}33%,67%{transform:translateX(-6px)}}
+
+.howto{margin:24px 20px 0;padding:16px;border-left:2px solid var(--border);font-size:13px;line-height:1.85;color:var(--dim)}
+.howto b{color:var(--body);font-weight:normal}
+
+.done{margin:32px 20px 0;padding:32px;background:var(--card);border:1px solid var(--border);border-radius:2px;text-align:center}
+.done h2{font:16px var(--type);letter-spacing:4px;color:var(--amber);font-weight:normal;margin-bottom:12px}
+#final{font-size:52px;color:var(--bright);letter-spacing:-2px;line-height:1.1}
+#outof{font-size:13px;letter-spacing:1px;color:var(--dim);margin-bottom:20px}
+#grid{font-size:22px;white-space:nowrap;margin-bottom:8px}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;font-size:12px;color:var(--dim);margin-bottom:24px}
+.btn{display:inline-block;font:13px var(--mono);letter-spacing:2.5px;color:var(--bg);background:var(--amber);
+  padding:14px 28px;border-radius:2px;text-decoration:none}
+.blurb{text-align:left;margin-top:28px;padding-top:14px;border-top:1px solid var(--border)}
+.blurb h3{font:13px var(--type);letter-spacing:3px;color:var(--amber);font-weight:normal;margin:10px 0}
+.blurb p{font:18px/1.45 var(--serif);color:var(--body);margin-bottom:10px}
+.blurb a{font-size:13px;letter-spacing:1.5px;text-decoration:none;display:inline-block;padding:6px 0}
+.next{margin-top:20px;font-size:12px;color:var(--dim);letter-spacing:1px}
+
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+  padding:40px;text-align:center;font-size:13px;letter-spacing:2px;color:var(--dim)}
+.center h2{font:16px var(--type);letter-spacing:4px;color:var(--red);font-weight:normal}
+.center p{color:var(--body);letter-spacing:0;line-height:1.6}
+.spin{width:22px;height:22px;border:2px solid var(--border);border-top-color:var(--amber);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+footer{padding:40px 20px 24px;font-size:12px;color:var(--dim);text-align:center}
+footer a{color:var(--dim)}
+
+/* Bottom panel: actions plus an on-screen keyboard, so phones never need
+   the system keyboard (and its autocorrect) to play. */
+#panel{background:var(--surface);border-top:1px solid var(--border);
+  padding:12px 6px calc(8px + env(safe-area-inset-bottom,0px));user-select:none;-webkit-user-select:none}
+.actions{display:flex;align-items:center;gap:10px;padding:0 10px 12px}
+#plabel{font-size:13px;letter-spacing:1px;color:var(--dim);text-transform:uppercase;margin-right:auto;white-space:nowrap}
+.act{font-size:13px;letter-spacing:1px;padding:10px 12px;border:1px solid var(--border);border-radius:2px;color:var(--dim);white-space:nowrap}
+#submit{background:var(--amber);color:var(--bg);border-color:var(--amber);padding:10px 14px}
+#submit:disabled{opacity:.4;cursor:default}
+#close{padding:10px 12px;font-size:14px;line-height:1}
+.kb{display:flex;flex-direction:column;gap:7px}
+.kr{display:flex;justify-content:center;gap:5px}
+.k{flex:1;max-width:44px;height:50px;border-radius:4px;background:#24211b;color:var(--bright);
+  font:17px var(--mono);text-transform:uppercase;display:flex;align-items:center;justify-content:center}
+.k:active{background:#3a352b}
+.k.wide{max-width:66px;flex:1.5;font-size:11px;letter-spacing:1px}
+.k.half{flex:.5;visibility:hidden}
+
+#toast{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translate(-50%,-8px);
+  font-size:13px;letter-spacing:2px;padding:10px 16px;border:1px solid;border-radius:2px;opacity:0;
+  transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap;z-index:10}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="scroll">
+    <header>
+      <a class="logo" href="/redacted.html" aria-label="Redacted">RE<span>▓▓▓</span>TED</a>
+      <div class="scorebox" id="scorebox" hidden><small>SCORE</small><div id="score" aria-live="polite">1000</div></div>
+    </header>
+
+    <div id="loading" class="center"><div class="spin"></div>LOADING TODAY'S PUZZLE...</div>
+
+    <div id="error" class="center" hidden>
+      <h2>TRANSMISSION ERROR</h2>
+      <p id="errmsg"></p>
+      <button class="btn" id="retry">RETRY</button>
+    </div>
+
+    <main id="game" hidden>
+      <div class="meta">
+        <div class="meta-row"><span class="chip" id="category"></span><span id="solved"></span></div>
+        <div id="hint"></div>
+      </div>
+      <div id="para"></div>
+      <div class="howto" id="howto">
+        Tap any blacked-out word to select it. <b>Reveal</b> shows one random letter. The first quarter
+        of a word costs −5 a letter, then −10, −20 and −25 as more of it shows. Type your guess into the
+        slots. Solving without reveals earns +100 bonus. Wrong guesses cost −25 pts; misspelled words
+        don't count against you.
+      </div>
+      <section class="done" id="done" hidden>
+        <h2>TRANSMISSION COMPLETE</h2>
+        <div id="final"></div>
+        <div id="outof"></div>
+        <div id="grid"></div>
+        <div class="legend"><span>🟩 no reveals</span><span>🟨 under half</span><span>🟥 half or more</span></div>
+        <button class="btn" id="share">SHARE RESULTS</button>
+        <div class="blurb" id="blurb" hidden>
+          <h3>DECLASSIFIED</h3>
+          <p id="blurbtext"></p>
+          <a id="wiki" target="_blank" rel="noopener">READ MORE ON WIKIPEDIA ↗</a>
+        </div>
+        <div class="next">A new passage every day at midnight.</div>
+      </section>
+      <footer><a href="/">Inkset Games</a> · <a href="/privacy.html">Privacy</a></footer>
+    </main>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="actions">
+      <span id="plabel"></span>
+      <button class="act" id="reveal">Reveal −5</button>
+      <button class="act" id="submit" disabled>Submit</button>
+      <button class="act" id="close" aria-label="Close">✕</button>
+    </div>
+    <div class="kb" id="kb"></div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
