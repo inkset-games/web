@@ -421,7 +421,7 @@ function randomPuzzle(groupIdx) {
 // ----- maker -----
 function editor(push = true) {
   if (push) { history.pushState(null, "", base() + "#make"); routed = location.href; }
-  const P = validPuzzle(store.get("draft", null), true) || {b: "😁", c: 12, r: 16, d: {}, f: ""};
+  const P = validPuzzle(store.get("draft", null), true) || {b: "😁", c: SIZES[0][0], r: SIZES[0][1], d: {}, f: ""};
   let brush = "🎲";
   const save = () => store.set("draft", packPuzzle(P));
   const count = h("b", {}, "");
@@ -501,7 +501,7 @@ function editor(push = true) {
       }}, E("📲"), "Share link"),
       h("div", {class: "row"},
         h("button", {class: "btn", onclick() { s.close(); const f = clean(name.value, 24); store.set("name", f); go("p=" + b64e(packPuzzle({...P, f}))); }}, E("👀"), "Try it"),
-        h("button", {class: "btn", onclick() { s.close(); P.d = {}; store.set("draft", null); build(); }}, E("✏️"), "New")));
+        h("button", {class: "btn", onclick() { s.close(); P.d = {}; [P.c, P.r] = SIZES[0]; sizeChip.lastChild.textContent = SIZE_NAMES[0]; store.set("draft", null); build(); }}, E("✏️"), "New")));
   }
   fillTray(); build();
 }
@@ -588,6 +588,11 @@ function play(P, key) {
           : `🦅 Found ${st.found.length} of ${total} in ${fmt(st.t)}`;
         share(msg, base() + "#r=" + b64e(r));
       }}, E("↩️"), "Send it back"),
+      h("button", {class: "btn big wide", onclick() {
+        // The same puzzle, fresh, as a challenge to someone else.
+        const brag = all ? `I found all ${total} in ${fmt(st.t)}. Can you beat that?` : `I found ${st.found.length} of ${total}. Can you find them all?`;
+        share(`🦅 ${spotTitle(total)}! ${brag}`, puzzleLink(P));
+      }}, E("📲"), "Send to a friend"),
       h("div", {class: "row"},
         h("button", {class: "btn", onclick: () => s.close()}, E("🔍"), "Look"),
         h("button", {class: "btn", onclick: () => editor()}, E("✏️"), "Make one")));
