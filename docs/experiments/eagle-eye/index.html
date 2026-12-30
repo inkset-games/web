@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5efe2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1d1b22" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Hide a few odd emoji in a crowd, send the link, and see how fast they spot them all.">
+<meta property="og:title" content="Eagle Eye — spot the odd emoji">
+<meta property="og:description" content="Someone hid a few odd emoji in this crowd. Tap every one you spot, then send your score back.">
+<meta property="og:image" content="https://inkset.games/experiments/eagle-eye/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Eagle Eye: a grid of grinning emoji with a few slightly different faces circled.">
+<meta property="og:site_name" content="Inkset Games">
+<meta property="og:url" content="https://inkset.games/experiments/eagle-eye/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://inkset.games/experiments/eagle-eye/">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<title>Eagle Eye</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+:root{
+  --bg:#f5efe2; --card:#fffdf7; --ink:#22201a; --dim:#6f6a5c; --line:#e3dccb; --accent:#d9772b; --accent-ink:#fff;
+  --good:#2fa65a; --good-soft:rgba(47,166,90,.22); --bad:#d8443a; --bad-soft:rgba(216,68,58,.2); --hint:rgba(255,196,0,.35);
+  --emoji:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+  --ui:ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{--bg:#1d1b22;--card:#2a2731;--ink:#f1ece0;--dim:#a29c8e;--line:#3b3743;--good-soft:rgba(47,166,90,.32);--bad-soft:rgba(216,68,58,.3)}}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--ui);-webkit-font-smoothing:antialiased;overflow:hidden;
+  -webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+#app{height:100%;display:flex;flex-direction:column;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px 6px;min-height:58px}
+.top .home{font-size:28px;line-height:1;padding:6px;margin:-6px;border-radius:12px;font-family:var(--emoji)}
+.top h1{margin:0;font-size:clamp(19px,4.6vw,26px);font-weight:700;letter-spacing:-.01em;flex:1;min-width:0;line-height:1.1}
+.top h1 small{display:block;font-size:.62em;font-weight:500;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{display:flex;gap:6px;font-variant-numeric:tabular-nums;font-weight:700;font-size:clamp(16px,4vw,20px)}
+.pill{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:5px 11px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.pill.found b{color:var(--good)}
+.pill.miss{color:var(--bad)}
+.pill.miss:empty{display:none}
+
+/* ---------- board ---------- */
+#scroller{flex:1;min-height:0;overflow:auto;display:flex;padding:8px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-x pan-y}
+#board{margin:auto;display:grid;grid-template-columns:repeat(var(--cols),var(--cell));grid-auto-rows:var(--cell);
+  background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 10px 30px -18px rgba(0,0,0,.35);
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.c{position:relative;display:flex;align-items:center;justify-content:center;font-family:var(--emoji);
+  font-size:calc(var(--cell) * .76);line-height:1;cursor:pointer;touch-action:manipulation;border-radius:50%}
+.c::after{content:"";position:absolute;inset:6%;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s,transform .25s;transform:scale(.6)}
+.c.found::after{opacity:1;transform:none;background:var(--good-soft);box-shadow:0 0 0 max(2px,calc(var(--cell)*.07)) var(--good) inset}
+.c.missed::after{opacity:1;transform:none;box-shadow:0 0 0 max(2px,calc(var(--cell)*.07)) var(--bad) inset;background:var(--bad-soft);animation:pulse 1.2s ease-in-out infinite}
+.c.found{animation:pop .35s}
+.c.oops{animation:shake .35s}
+.c.oops::before{content:"";position:absolute;inset:0;border-radius:50%;background:var(--bad-soft);animation:fade .5s forwards}
+.c.hint::before{content:"";position:absolute;inset:-2px 0;background:var(--hint);animation:fade 1.6s forwards}
+.c.diff{}
+.edit .c.diff::after{opacity:1;transform:none;box-shadow:0 0 0 max(2px,calc(var(--cell)*.06)) var(--accent) inset;background:rgba(217,119,43,.14)}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-12%)}75%{transform:translateX(12%)}}
+@keyframes fade{from{opacity:1}to{opacity:0}}
+@keyframes pulse{50%{opacity:.45}}
+
+/* ---------- bottom bar ---------- */
+.bottom{display:flex;align-items:center;gap:8px;padding:6px 12px 12px;flex-wrap:wrap}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;min-width:48px;padding:0 16px;border-radius:14px;
+  background:var(--card);border:1px solid var(--line);font-weight:650;font-size:17px;white-space:nowrap}
+.btn .e{font-family:var(--emoji);font-size:22px;line-height:1}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:disabled{opacity:.45}
+.btn.big{min-height:58px;font-size:20px;padding:0 24px;border-radius:18px}
+.btn.wide{width:100%}
+.btn.armed{background:var(--bad);border-color:var(--bad);color:#fff}
+.zoom{display:inline-flex;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:var(--card)}
+.zoom button{min-width:52px;min-height:48px;font-size:26px;font-weight:600}
+.zoom button+button{border-left:1px solid var(--line)}
+.zoom button:disabled{opacity:.3}
+
+/* ---------- editor ---------- */
+.tools{display:flex;gap:8px;padding:0 12px 4px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:16px}
+.chip .e{font-family:var(--emoji);font-size:24px;line-height:1}
+.chip small{color:var(--dim);font-weight:500}
+.tray{display:flex;gap:4px;overflow-x:auto;padding:4px 12px 2px;scrollbar-width:none}
+.tray::-webkit-scrollbar{display:none}
+.tray button{flex:0 0 auto;width:50px;height:50px;border-radius:12px;font-family:var(--emoji);font-size:30px;line-height:1;border:2px solid transparent}
+.tray button.on{border-color:var(--accent);background:var(--card)}
+.tray button.more{font-family:var(--ui);font-size:26px;font-weight:600;color:var(--dim);border:1px dashed var(--line)}
+.trayLabel{padding:2px 14px 0;font-size:13px;color:var(--dim);font-weight:600;letter-spacing:.02em}
+
+/* ---------- landing ---------- */
+.landing{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px;text-align:center}
+.landing .logo{font-family:var(--emoji);font-size:84px;line-height:1}
+.landing h2{margin:0;font-size:clamp(36px,9vw,56px);letter-spacing:-.02em;line-height:1}
+.landing p{margin:0;font-size:clamp(18px,4.4vw,22px);color:var(--dim);max-width:24ch;line-height:1.35}
+.landing .demo{font-family:var(--emoji);font-size:clamp(26px,7vw,36px);line-height:1.15;letter-spacing:2px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 14px}
+.landing .demo span{border-radius:50%;box-shadow:0 0 0 3px var(--good) inset;background:var(--good-soft)}
+.steps{display:flex;gap:10px;align-items:center;font-family:var(--emoji);font-size:30px;color:var(--dim)}
+.steps i{font-style:normal;font-family:var(--ui);font-size:20px}
+.landing .btns{display:flex;flex-direction:column;gap:10px;width:min(340px,100%)}
+.landing .home-link{color:var(--dim);font-size:15px}
+
+/* ---------- sheets ---------- */
+.overlay{position:fixed;inset:0;background:rgba(20,16,10,.45);display:flex;align-items:flex-end;justify-content:center;z-index:20;animation:fadein .2s}
+@keyframes fadein{from{opacity:0}}
+.sheet{background:var(--bg);width:min(560px,100%);max-height:88%;overflow:auto;border-radius:22px 22px 0 0;
+  padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;animation:up .25s cubic-bezier(.2,1.2,.4,1)}
+@media (min-width:700px) and (min-height:600px){.overlay{align-items:center}.sheet{border-radius:22px}}
+@keyframes up{from{transform:translateY(40px)}}
+.sheet h3{margin:0;font-size:24px;text-align:center}
+.sheet .big-e{font-family:var(--emoji);font-size:64px;text-align:center;line-height:1.1}
+.sheet .row{display:flex;gap:10px}
+.sheet .row>*{flex:1}
+.sheet .stat{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.sheet input{font:inherit;font-size:19px;width:100%;min-height:52px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.sheet .link{font-size:14px;color:var(--dim);word-break:break-all;text-align:center;max-height:3.6em;overflow:hidden}
+.sheet .note{font-size:15px;color:var(--dim);text-align:center;margin:0}
+.group{display:flex;flex-wrap:wrap;gap:2px}
+.group button{width:48px;height:48px;font-family:var(--emoji);font-size:30px;line-height:1;border-radius:10px}
+.group button:active{background:var(--card)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);
+  padding:10px 18px;border-radius:999px;font-weight:600;z-index:40;animation:fadein .2s}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:15;overflow:hidden}
+.confetti span{position:absolute;top:-60px;font-family:var(--emoji);animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(115vh) rotate(var(--r))}}
+@media (prefers-reduced-motion:reduce){.c.found,.c.oops,.c.missed::after{animation:none}.confetti{display:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+"use strict";
+// Eagle Eye: one person hides a few odd emoji in a grid of one emoji and sends a link; the other
+// taps every odd one, then sends a result link back. Everything lives in the URL hash
+// (#p= puzzle, #r= result), so nothing is ever sent to a server.
+
+// ---------- emoji ----------
+const seg = typeof Intl !== "undefined" && Intl.Segmenter ? new Intl.Segmenter(undefined, {granularity: "grapheme"}) : null;
+const graphemes = s => seg ? Array.from(seg.segment(s), x => x.segment) : Array.from(s);
+const sp = s => graphemes(s.replace(/\s+/g, ""));
+
+// Look-alike families, most similar first. A puzzle's odd emoji usually come from its base's family.
+const GROUPS = [
+  ["Faces", sp("😁😀😃😄😆😅😂🤣🙂😊😇😉😋😛😜🤪😝😎🤩🥳😏🥲😌")],
+  ["Zombies", ["🧟", "🧟‍♀️", "🧟‍♂️", "🧛", "🧛‍♀️", "🧛‍♂️", "🧞", "🧞‍♀️", "🧞‍♂️"]],
+  ["Cats", sp("😺😸😹😻😼😽🙀😿😾")],
+  ["Monkeys", sp("🙈🙉🙊🐵🐒")],
+  ["Spooky", sp("👻💀☠️👽👾🤖🎃🤡")],
+  ["Hearts", sp("❤️🧡💛💚💙💜🩷🤎🖤🤍💖💗💓💞💕")],
+  ["Moons", sp("🌕🌖🌗🌘🌑🌒🌓🌔🌝🌚")],
+  ["Clocks", sp("🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛🕜🕝🕞")],
+  ["Thumbs", ["👍", "👍🏻", "👍🏼", "👍🏽", "👍🏾", "👍🏿", "👎", "👌", "🤙"]],
+  ["Hands", sp("✋🤚🖐️👋🖖🤞✌️🤟")],
+  ["Animals", sp("🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸")],
+  ["Sea", sp("🐟🐠🐡🦈🐬🐳🐋🦭")],
+  ["Bugs", sp("🐞🐝🐜🪲🦋🐛🪳🕷️")],
+  ["Fruit", sp("🍎🍏🍅🍒🍓🍑🍊🍋🍐")],
+  ["Trees", sp("🌲🌳🌴🎄🌵🎋🌿")],
+  ["Flowers", sp("🌼🌸🌺🌻🌷🏵️💮🪷")],
+  ["Weather", sp("☀️🌤️⛅🌥️☁️🌦️🌧️⛈️🌩️")],
+  ["Stars", sp("⭐🌟✨💫🌠⚡")],
+  ["Balls", sp("⚽🏀🏈⚾🥎🎾🏐🏉🎱")],
+  ["Cars", sp("🚗🚕🚙🚓🚑🏎️🚘")],
+  ["Circles", sp("🔴🟠🟡🟢🔵🟣🟤⚫⚪")],
+  ["Squares", sp("🟥🟧🟨🟩🟦🟪🟫⬛⬜")],
+];
+const SIZES = [[8, 10], [10, 13], [12, 16], [14, 20]];
+const SIZE_NAMES = ["Small", "Medium", "Large", "Huge"];
+
+function family(base) {
+  const g = GROUPS.find(([, list]) => list.includes(base));
+  if (g) return g[1].filter(e => e !== base);
+  const bare = base.replace(/[\u{1F3FB}-\u{1F3FF}]/gu, "");
+  if (/\p{Emoji_Modifier_Base}/u.test(bare)) {  // skin tones are a fine look-alike set
+    return ["", "\u{1F3FB}", "\u{1F3FC}", "\u{1F3FD}", "\u{1F3FE}", "\u{1F3FF}"].map(t => bare.replace(/(\p{Emoji_Modifier_Base}\uFE0F?)/u, m => m.replace("\uFE0F", "") + t)).filter(e => e !== base);
+  }
+  return GROUPS[0][1].slice(0, 12);
+}
+const spotTitle = n => n === 1 ? "Spot the difference" : `Spot ${n} differences`;
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// ---------- links ----------
+function b64e(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let s = ""; bytes.forEach(b => s += String.fromCharCode(b));
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64d(str) {
+  const s = atob(str.replace(/-/g, "+").replace(/_/g, "/"));
+  return JSON.parse(new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))));
+}
+const clean = (s, n) => typeof s === "string" ? graphemes(s.replace(/[\u0000-\u001f]/g, "").trim()).slice(0, n).join("") : "";
+function validPuzzle(p, allowEmpty) {
+  if (!p || typeof p !== "object") return null;
+  const c = p.c | 0, r = p.r | 0, b = clean(p.b, 1);
+  if (c < 3 || c > 24 || r < 3 || r > 30 || !b || !Array.isArray(p.d)) return null;
+  const d = {};
+  for (const x of p.d) {
+    if (!Array.isArray(x)) continue;
+    const i = x[0] | 0, e = clean(x[1], 1);
+    if (i >= 0 && i < c * r && e && e !== b) d[i] = e;
+  }
+  if (!allowEmpty && !Object.keys(d).length) return null;
+  return {b, c, r, d, f: clean(p.f, 24)};
+}
+const packPuzzle = P => ({v: 1, b: P.b, c: P.c, r: P.r, d: Object.entries(P.d).map(([i, e]) => [+i, e]), ...(P.f ? {f: P.f} : {})});
+const base = () => location.href.split("#")[0];
+const puzzleLink = P => base() + "#p=" + b64e(packPuzzle(P));
+
+function readHash() {
+  const h = location.hash.slice(1);
+  const m = /^([pr])=(.+)$/.exec(h);
+  if (!m) return null;
+  try {
+    const o = b64d(m[2]);
+    if (m[1] === "p") { const P = validPuzzle(o); return P && {kind: "play", P, key: m[2]}; }
+    const P = validPuzzle(o.p);
+    if (!P) return null;
+    const found = (Array.isArray(o.k) ? o.k : []).map(i => i | 0).filter(i => i in P.d);
+    return {kind: "result", P, R: {found, t: Math.max(0, o.t | 0), m: Math.max(0, o.m | 0), h: Math.max(0, o.h | 0), n: clean(o.n, 24), g: !!o.g}};
+  } catch (e) { return null; }
+}
+
+// ---------- storage ----------
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("eagleeye-" + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem("eagleeye-" + k, JSON.stringify(v)); } catch (e) {} },
+};
+const hashKey = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+
+// ---------- tiny DOM helpers ----------
+const app = document.getElementById("app");
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k.nodeType ? k : document.createTextNode(k));
+  return el;
+}
+const E = s => h("span", {class: "e"}, s);
+const fmt = t => Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+function toast(msg) {
+  document.querySelectorAll(".toast").forEach(t => t.remove());
+  const t = h("div", {class: "toast", role: "status"}, msg);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 2200);
+}
+function sheet(...kids) {
+  const ov = h("div", {class: "overlay"}), sh = h("div", {class: "sheet", role: "dialog"}, ...kids);
+  ov.append(sh);
+  ov.addEventListener("click", e => { if (e.target === ov) close(); });
+  const close = () => ov.remove();
+  document.body.append(ov);
+  return {el: sh, close};
+}
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
+function confetti(list) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const box = h("div", {class: "confetti"});
+  for (let i = 0; i < 46; i++) {
+    const s = h("span", {}, pick(list));
+    s.style.left = Math.random() * 100 + "vw";
+    s.style.fontSize = 22 + Math.random() * 30 + "px";
+    s.style.animationDuration = 1.8 + Math.random() * 1.8 + "s";
+    s.style.animationDelay = Math.random() * .6 + "s";
+    s.style.setProperty("--r", (Math.random() * 720 - 360) + "deg");
+    box.append(s);
+  }
+  document.body.append(box);
+  setTimeout(() => box.remove(), 4400);
+}
+async function share(text, url) {
+  if (navigator.share) {
+    try { await navigator.share({text, url}); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  try { await navigator.clipboard.writeText(text + "\n" + url); toast("Link copied"); }
+  catch (e) { prompt("Copy this link:", url); }
+}
+
+// ---------- board with zoom ----------
+// The board fits the screen at zoom 1. Zoom (on by default) adds +/- buttons, pinch and ctrl+wheel.
+let zoomOn = store.get("zoom", true);
+function Board(P, onTap) {
+  const scroller = h("div", {id: "scroller"});
+  const board = h("div", {id: "board", role: "grid", "aria-label": "emoji grid"});
+  board.style.setProperty("--cols", P.c);
+  const cells = [];
+  for (let i = 0; i < P.c * P.r; i++) {
+    const c = h("div", {class: "c", "data-i": i}, P.d[i] || P.b);
+    cells.push(c); board.append(c);
+  }
+  scroller.append(board);
+  board.addEventListener("click", e => {
+    const c = e.target.closest(".c");
+    if (c) onTap(+c.dataset.i, c);
+  });
+  let z = 1, fit = 30;
+  const MAXZ = () => Math.max(1, 110 / fit);
+  const zoomBtns = h("div", {class: "zoom"},
+    h("button", {"aria-label": "Zoom out", onclick: () => zoomBy(1 / 1.4)}, "−"),
+    h("button", {"aria-label": "Zoom in", onclick: () => zoomBy(1.4)}, "+"));
+  function layout() {
+    const cs = getComputedStyle(scroller);
+    const W = scroller.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 14;
+    const H = scroller.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - 14;
+    if (W <= 0 || H <= 0) return;
+    const fw = W / P.c, fh = H / P.r;
+    // Fit the whole grid when emoji stay a comfortable size; otherwise fit the width and scroll down.
+    fit = Math.max(12, Math.floor(Math.min(fw, Math.max(fh, 30), 88)));
+    apply();
+  }
+  function apply() {
+    z = Math.min(Math.max(z, 1), MAXZ());
+    board.style.setProperty("--cell", Math.round(fit * z) + "px");
+    zoomBtns.children[0].disabled = z <= 1.001;
+    zoomBtns.children[1].disabled = z >= MAXZ() - .001;
+  }
+  // Zoom keeping the content point under (cx, cy) (viewport coords) in place.
+  function zoomTo(nz, cx, cy) {
+    if (!zoomOn) return;
+    const r = scroller.getBoundingClientRect();
+    if (cx == null) { cx = r.left + r.width / 2; cy = r.top + r.height / 2; }
+    const br = board.getBoundingClientRect();
+    const fx = (cx - br.left) / br.width, fy = (cy - br.top) / br.height;
+    z = nz; apply();
+    const nb = board.getBoundingClientRect();
+    scroller.scrollLeft += nb.left + fx * nb.width - cx;
+    scroller.scrollTop += nb.top + fy * nb.height - cy;
+  }
+  const zoomBy = (k, cx, cy) => zoomTo(z * k, cx, cy);
+  // Pinch: two fingers zoom, one finger scrolls natively.
+  let pinch = null;
+  const mid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  scroller.addEventListener("touchstart", e => {
+    if (zoomOn && e.touches.length === 2) pinch = {d: dist(e.touches), z, m: mid(e.touches)};
+  }, {passive: true});
+  scroller.addEventListener("touchmove", e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const m = mid(e.touches);
+    zoomTo(pinch.z * dist(e.touches) / pinch.d, m[0], m[1]);
+    scroller.scrollLeft -= m[0] - pinch.m[0]; scroller.scrollTop -= m[1] - pinch.m[1];
+    pinch.m = m;
+  }, {passive: false});
+  scroller.addEventListener("touchend", e => { if (e.touches.length < 2) pinch = null; });
+  scroller.addEventListener("wheel", e => {
+    if (!e.ctrlKey || !zoomOn) return;  // trackpad pinch on a Mac arrives as ctrl+wheel
+    e.preventDefault();
+    zoomBy(Math.exp(-e.deltaY / 120), e.clientX, e.clientY);
+  }, {passive: false});
+  const ro = new ResizeObserver(layout);
+  ro.observe(scroller);
+  const zoomToggle = h("button", {class: "btn", "aria-label": "Zoom controls", title: "Zoom", "aria-pressed": String(zoomOn), onclick() {
+    zoomOn = !zoomOn; store.set("zoom", zoomOn);
+    this.setAttribute("aria-pressed", String(zoomOn));
+    this.style.opacity = zoomOn ? 1 : .5;
+    zoomBtns.hidden = !zoomOn;
+    if (!zoomOn) { z = 1; apply(); }
+  }}, E("🔍"));
+  zoomToggle.style.opacity = zoomOn ? 1 : .5;
+  zoomBtns.hidden = !zoomOn;
+  return {scroller, board, cells, zoomBtns, zoomToggle, layout, reveal(i) { cells[i].scrollIntoView({block: "nearest", inline: "nearest", behavior: "smooth"}); }};
+}
+
+// ---------- screens ----------
+let cleanup = () => {};
+function mount(...kids) {
+  cleanup(); cleanup = () => {};
+  document.querySelectorAll(".overlay,.toast").forEach(o => o.remove());
+  app.replaceChildren(...kids);
+}
+const homeBtn = () => h("button", {class: "home", "aria-label": "Eagle Eye home", onclick: () => go("")}, "🦅");
+function go(hash) {
+  history.pushState(null, "", base() + (hash ? "#" + hash : ""));
+  route();
+}
+
+function landing() {
+  const demo = h("div", {class: "demo", "aria-hidden": "true"});
+  for (let i = 0; i < 20; i++) {
+    if (i && i % 5 === 0) demo.append(h("br"));
+    demo.append(i === 7 ? h("span", {}, "😆") : i === 16 ? h("span", {}, "😄") : "😁");
+  }
+  mount(h("div", {class: "landing"},
+    h("div", {class: "logo"}, "🦅"),
+    h("h2", {}, "Eagle Eye"),
+    h("p", {}, "Hide odd emoji in a crowd. Send the link. See how fast they find them."),
+    demo,
+    h("div", {class: "steps", "aria-hidden": "true"}, "✏️", h("i", {}, "→"), "📲", h("i", {}, "→"), "👆", h("i", {}, "→"), "🏆"),
+    h("div", {class: "btns"},
+      h("button", {class: "btn primary big", onclick: () => editor()}, E("✏️"), "Make one"),
+      h("button", {class: "btn big", onclick: () => go("p=" + b64e(packPuzzle(randomPuzzle())))}, E("🎲"), "Play a random one")),
+    h("a", {class: "home-link", href: "../"}, "More Inkset experiments")));
+}
+
+function randomPuzzle(groupIdx) {
+  const g = GROUPS[groupIdx ?? Math.floor(Math.random() * 12)][1];
+  const b = g[0], fam = family(b);
+  const [c, r] = SIZES[1 + Math.floor(Math.random() * 2)];
+  const d = {}, n = 5 + Math.floor(Math.random() * 8);
+  while (Object.keys(d).length < n) d[Math.floor(Math.random() * c * r)] = pick(fam);
+  return {b, c, r, d, f: ""};
+}
+
+// ----- maker -----
+function editor(push = true) {
+  if (push) { history.pushState(null, "", base() + "#make"); routed = location.href; }
+  const P = validPuzzle(store.get("draft", null), true) || {b: "😁", c: 12, r: 16, d: {}, f: ""};
+  let brush = "🎲";
+  const save = () => store.set("draft", packPuzzle(P));
+  const count = h("b", {}, "");
+  const sendBtn = h("button", {class: "btn primary big", onclick: send}, "Send", E("📤"));
+  let B;
+  function refresh() {
+    const n = Object.keys(P.d).length;
+    count.textContent = n ? `${n} hidden` : "Tap to hide";
+    sendBtn.disabled = !n;
+    save();
+  }
+  function build() {
+    B = Board(P, (i, cell) => {
+      if (P.d[i]) delete P.d[i];
+      else P.d[i] = brush === "🎲" ? pick(family(P.b)) : brush;
+      cell.textContent = P.d[i] || P.b;
+      cell.classList.toggle("diff", !!P.d[i]);
+      refresh();
+    });
+    B.board.classList.add("edit");
+    for (const i in P.d) B.cells[i].classList.add("diff");
+    screen();
+  }
+  const tray = h("div", {class: "tray", role: "toolbar", "aria-label": "Odd emoji to hide"});
+  function fillTray() {
+    const opts = ["🎲", ...family(P.b)];
+    if (!opts.includes(brush)) opts.splice(1, 0, brush);
+    tray.replaceChildren(...opts.map(e => h("button", {class: e === brush ? "on" : "", "aria-label": e === "🎲" ? "Random look-alike" : e, onclick() {
+      brush = e; [...tray.children].forEach(b => b.classList.toggle("on", b === this));
+    }}, e)), h("button", {class: "more", "aria-label": "Any emoji", onclick: () => picker("Hide which emoji?", e => { brush = e; fillTray(); })}, "+"));
+  }
+  const baseChip = h("button", {class: "chip", onclick: () => picker("Fill the grid with", e => {
+    P.b = e;
+    for (const i in P.d) if (P.d[i] === e) delete P.d[i];
+    brush = "🎲"; baseChip.firstChild.textContent = e; fillTray(); build();
+  })}, E(P.b), h("small", {}, "▾"));
+  const sizeIdx = () => Math.max(0, SIZES.findIndex(([c, r]) => c === P.c && r === P.r));
+  const sizeChip = h("button", {class: "chip", "aria-label": "Grid size", onclick() {
+    const [c, r] = SIZES[(sizeIdx() + 1) % SIZES.length];
+    const d = {};
+    for (const i in P.d) { const x = i % P.c, y = Math.floor(i / P.c); if (x < c && y < r) d[y * c + x] = P.d[i]; }
+    P.c = c; P.r = r; P.d = d;
+    this.lastChild.textContent = SIZE_NAMES[sizeIdx()];
+    build();
+  }}, E("🔲"), h("span", {}, SIZE_NAMES[sizeIdx()]));
+  const sprinkle = h("button", {class: "chip", "aria-label": "Hide 5 random ones", onclick() {
+    const free = [...Array(P.c * P.r).keys()].filter(i => !P.d[i]);
+    for (let k = 0; k < 5 && free.length; k++) {
+      const i = free.splice(Math.floor(Math.random() * free.length), 1)[0];
+      P.d[i] = pick(family(P.b));
+      B.cells[i].textContent = P.d[i]; B.cells[i].classList.add("diff", "found");
+      setTimeout(() => B.cells[i].classList.remove("found"), 400);
+    }
+    refresh();
+  }}, E("🎲"), "+5");
+  const clear = h("button", {class: "chip", "aria-label": "Clear all", onclick() { P.d = {}; build(); }}, E("🧽"));
+  function screen() {
+    mount(
+      h("div", {class: "top"}, homeBtn(), h("h1", {}, "Hide the odd ones", h("small", {}, "Tap squares to swap in a look-alike")), h("div", {class: "stats"}, h("span", {class: "pill"}, count))),
+      h("div", {class: "tools"}, baseChip, sizeChip, sprinkle, clear),
+      B.scroller,
+      h("div", {class: "trayLabel"}, "HIDE"), tray,
+      h("div", {class: "bottom"}, B.zoomToggle, B.zoomBtns, h("div", {class: "spacer"}), sendBtn));
+    refresh();
+  }
+  function send() {
+    const name = h("input", {placeholder: "Your name (optional)", maxlength: 24, autocomplete: "given-name", value: store.get("name", "")});
+    const n = Object.keys(P.d).length;
+    const s = sheet(
+      h("div", {class: "big-e"}, "📤"),
+      h("h3", {}, `${n} ${n === 1 ? "difference" : "differences"} hidden`),
+      name,
+      h("button", {class: "btn primary big wide", onclick() {
+        const f = clean(name.value, 24); store.set("name", f);
+        const url = puzzleLink({...P, f});
+        share(`🦅 ${spotTitle(n)}${f ? ` (from ${f})` : ""}`, url);
+      }}, E("📲"), "Share link"),
+      h("div", {class: "row"},
+        h("button", {class: "btn", onclick() { s.close(); const f = clean(name.value, 24); store.set("name", f); go("p=" + b64e(packPuzzle({...P, f}))); }}, E("👀"), "Try it"),
+        h("button", {class: "btn", onclick() { s.close(); P.d = {}; store.set("draft", null); build(); }}, E("✏️"), "New")));
+  }
+  fillTray(); build();
+}
+
+function picker(title, onPick) {
+  const input = h("input", {placeholder: "Type or paste any emoji", "aria-label": "Any emoji", enterkeyhint: "done"});
+  const use = () => { const g = graphemes(input.value.trim())[0]; if (g) { s.close(); onPick(g); } };
+  input.addEventListener("keydown", e => { if (e.key === "Enter") use(); });
+  input.addEventListener("input", () => { if (/\p{Extended_Pictographic}/u.test(input.value)) setTimeout(use, 50); });
+  const s = sheet(h("h3", {}, title), input,
+    ...GROUPS.map(([name, list]) => h("div", {class: "group", "aria-label": name}, list.map(e => h("button", {onclick() { s.close(); onPick(e); }}, e)))));
+}
+
+// ----- player -----
+function play(P, key) {
+  const pk = "p-" + hashKey(key);
+  const st = Object.assign({found: [], m: 0, t: 0, h: 0, done: false, g: false}, store.get(pk, {}));
+  const total = Object.keys(P.d).length;
+  const foundEl = h("b", {}), timeEl = h("span", {}), missEl = h("span", {class: "pill miss", "aria-label": "misses"});
+  const B = Board(P, tap);
+  st.found.forEach(i => B.cells[i] && B.cells[i].classList.add("found"));
+  if (st.g) Object.keys(P.d).forEach(i => st.found.includes(+i) || B.cells[i].classList.add("missed"));
+  const save = () => store.set(pk, st);
+  function stats() {
+    foundEl.textContent = `${st.found.length}/${total}`;
+    timeEl.textContent = "⏱ " + fmt(st.t);
+    missEl.textContent = st.m ? "✗ " + st.m : "";
+  }
+  function tap(i, cell) {
+    if (st.done) return;
+    if (P.d[i] != null) {
+      if (st.found.includes(i)) return;
+      st.found.push(i);
+      cell.classList.remove("found"); void cell.offsetWidth; cell.classList.add("found");
+      buzz(15);
+      if (st.found.length === total) finish();
+    } else {
+      st.m++;
+      cell.classList.remove("oops"); void cell.offsetWidth; cell.classList.add("oops");
+      setTimeout(() => cell.classList.remove("oops"), 500);
+      buzz([30, 40, 30]);
+    }
+    stats(); save();
+  }
+  const tick = setInterval(() => { if (!st.done && !document.hidden) { st.t++; stats(); if (st.t % 5 === 0) save(); } }, 1000);
+  const hintBtn = h("button", {class: "btn", "aria-label": "Hint", title: "Hint", onclick() {
+    if (st.done) return;
+    const left = Object.keys(P.d).map(Number).filter(i => !st.found.includes(i));
+    if (!left.length) return;
+    // Light up the row the next one is in, not the emoji itself.
+    const i = left[Math.floor(Math.random() * left.length)], row = Math.floor(i / P.c);
+    for (let x = 0; x < P.c; x++) { const c = B.cells[row * P.c + x]; c.classList.remove("hint"); void c.offsetWidth; c.classList.add("hint"); }
+    B.reveal(i);
+    st.h++; save();
+  }}, E("💡"));
+  const giveBtn = h("button", {class: "btn", "aria-label": "Give up", title: "Give up", onclick() {
+    if (st.done) return;
+    if (!this.classList.contains("armed")) {
+      this.classList.add("armed"); this.lastChild.textContent = "Show all?";
+      setTimeout(() => { this.classList.remove("armed"); this.lastChild.textContent = ""; }, 3000);
+      return;
+    }
+    st.g = true;
+    Object.keys(P.d).forEach(i => st.found.includes(+i) || B.cells[i].classList.add("missed"));
+    finish();
+  }}, E("🏳️"), h("span", {}, ""));
+  function finish() {
+    st.done = true; save(); stats();
+    if (!st.g) confetti([P.b, ...Object.values(P.d), "🎉", "🦅"]);
+    setTimeout(() => doneSheet(), st.g ? 300 : 900);
+  }
+  function doneSheet() {
+    const all = st.found.length === total;
+    const name = h("input", {placeholder: "Your name (optional)", maxlength: 24, autocomplete: "given-name", value: store.get("name", "")});
+    const s = sheet(
+      h("div", {class: "big-e"}, all ? (st.m === 0 && st.h === 0 ? "🦅" : "🎉") : "👀"),
+      h("h3", {}, all ? `All ${total} found!` : `Found ${st.found.length} of ${total}`),
+      h("div", {class: "stat"}, h("span", {class: "pill"}, "⏱ " + fmt(st.t)), h("span", {class: "pill"}, "✗ " + st.m), st.h ? h("span", {class: "pill"}, "💡 " + st.h) : null),
+      name,
+      h("button", {class: "btn primary big wide", onclick() {
+        const n = clean(name.value, 24); store.set("name", n);
+        const r = {p: packPuzzle(P), k: st.found, t: st.t, m: st.m, ...(st.h ? {h: st.h} : {}), ...(n ? {n} : {}), ...(st.g ? {g: 1} : {})};
+        const msg = all ? `🦅 Found all ${total} in ${fmt(st.t)}${st.m ? ` (${st.m} ${st.m === 1 ? "miss" : "misses"})` : ", no misses"}`
+          : `🦅 Found ${st.found.length} of ${total} in ${fmt(st.t)}`;
+        share(msg, base() + "#r=" + b64e(r));
+      }}, E("↩️"), "Send it back"),
+      h("div", {class: "row"},
+        h("button", {class: "btn", onclick: () => s.close()}, E("🔍"), "Look"),
+        h("button", {class: "btn", onclick: () => editor()}, E("✏️"), "Make one")));
+  }
+  const title = h("h1", {}, spotTitle(total), h("small", {}, P.f ? `from ${P.f} · ` : "", timeEl));
+  mount(
+    h("div", {class: "top"}, homeBtn(), title, h("div", {class: "stats"}, h("span", {class: "pill found"}, foundEl), missEl)),
+    B.scroller,
+    h("div", {class: "bottom"}, B.zoomToggle, B.zoomBtns, h("div", {class: "spacer"}), hintBtn, giveBtn));
+  stats();
+  cleanup = () => { clearInterval(tick); save(); };
+  if (st.done) setTimeout(doneSheet, 300);
+}
+
+// ----- result -----
+function result(P, R) {
+  const total = Object.keys(P.d).length, all = R.found.length === total;
+  const B = Board(P, () => {});
+  Object.keys(P.d).forEach(i => B.cells[i].classList.add(R.found.includes(+i) ? "found" : "missed"));
+  const who = R.n || "They";
+  mount(
+    h("div", {class: "top"}, homeBtn(),
+      h("h1", {}, all ? `${who} found all ${total}` : `${who} found ${R.found.length} of ${total}`,
+        h("small", {}, [`⏱ ${fmt(R.t)}`, R.m ? `✗ ${R.m} ${R.m === 1 ? "miss" : "misses"}` : "no misses", R.h ? `💡 ${R.h}` : "", R.g ? "🏳️ gave up" : ""].filter(Boolean).join(" · ")))),
+    B.scroller,
+    h("div", {class: "bottom"}, B.zoomToggle, B.zoomBtns, h("div", {class: "spacer"}),
+      h("button", {class: "btn primary big", onclick: () => editor()}, E("✏️"), "Make another")));
+  if (all) setTimeout(() => confetti([P.b, ...Object.values(P.d), "🎉"]), 300);
+}
+
+let routed = null;
+function route() {
+  if (location.href === routed) return;
+  routed = location.href;
+  const x = readHash();
+  if (x && x.kind === "play") return play(x.P, x.key);
+  if (x && x.kind === "result") return result(x.P, x.R);
+  if (location.hash === "#make") return editor(false);
+  if (location.hash.length > 1) toast("That link looks broken");
+  landing();
+}
+addEventListener("popstate", route);
+addEventListener("hashchange", route);
+// Stop iOS page zoom from fighting the board's own pinch.
+document.addEventListener("gesturestart", e => { if (zoomOn && e.target.closest && e.target.closest("#scroller")) e.preventDefault(); });
+route();
+</script>
+</body>
+</html>
